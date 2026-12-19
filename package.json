@@ -1,0 +1,24 @@
+{
+  "name": "frases-whatsapp",
+  "version": "1.0.0",
+  "description": "App para salvar e organizar frases enviadas pela API Oficial do WhatsApp (Meta Cloud API) com painel web e SQLite.",
+  "main": "src/server.js",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node test/smoke.test.js"
+  },
+  "keywords": [
+    "whatsapp",
+    "whatsapp-cloud-api",
+    "frases",
+    "quotes",
+    "sqlite",
+    "webhook"
+  ],
+  "license": "MIT"
+}

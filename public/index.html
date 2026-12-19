@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FrasesZap — Cofre de Frases via WhatsApp</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Overlay de senha (exibido apenas se DASHBOARD_PASSWORD estiver configurada) -->
+  <div id="authOverlay" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>🔒 Painel Protegido</h2>
+      </div>
+      <form id="authForm" class="modal-body">
+        <p class="muted">Digite a senha configurada em <code>DASHBOARD_PASSWORD</code> para acessar suas frases.</p>
+        <div class="field">
+          <label for="authPasswordInput">Senha</label>
+          <input type="password" id="authPasswordInput" placeholder="Sua senha..." required />
+        </div>
+        <p id="authError" class="error-text hidden"></p>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary full-width">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">FrasesZap</div>
+          <div class="brand-subtitle">Cofre via WhatsApp</div>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Fechar menu">✕</button>
+      </div>
+
+      <nav class="nav-section">
+        <div class="section-label">Coleções</div>
+        <button class="nav-item active" data-view="all">
+          <span>📚 Todas as frases</span>
+          <span class="badge" id="navCountAll">0</span>
+        </button>
+        <button class="nav-item" data-view="favorites">
+          <span>⭐ Favoritas</span>
+          <span class="badge" id="navCountFav">0</span>
+        </button>
+        <button class="nav-item" data-view="whatsapp">
+          <span>💬 Via WhatsApp</span>
+          <span class="badge" id="navCountWa">0</span>
+        </button>
+        <button class="nav-item" data-view="web">
+          <span>🌐 Criadas na Web</span>
+          <span class="badge" id="navCountWeb">0</span>
+        </button>
+      </nav>
+
+      <div class="tags-section">
+        <div class="section-label">
+          <span>Tags</span>
+          <span id="tagsTotalBadge" class="muted-sm">0</span>
+        </div>
+        <div id="sidebarTags" class="tag-list">
+          <p class="empty-tags">Envie uma frase com <code>#tag</code> para organizar.</p>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="api-status-card" id="apiStatusCard">
+          <div class="status-row">
+            <span class="status-dot" id="apiStatusDot"></span>
+            <span class="status-title" id="apiStatusTitle">Carregando...</span>
+          </div>
+          <p class="status-desc" id="apiStatusDesc">Verificando status da API da Meta...</p>
+          <div class="status-actions">
+            <button id="openSetupBtn" class="btn btn-sm btn-outline full-width">
+              ⚙️ Conectar API Oficial
+            </button>
+            <button id="openSimSidebarBtn" class="btn btn-sm btn-whatsapp full-width">
+              💬 Simular WhatsApp
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only" aria-label="Abrir menu">☰</button>
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              type="search"
+              id="searchInput"
+              placeholder="Buscar frase, autor ou #tag..."
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <select id="sortSelect" class="select-input" aria-label="Ordenar frases">
+            <option value="newest">Mais recentes</option>
+            <option value="oldest">Mais antigas</option>
+            <option value="random">Ordem aleatória</option>
+          </select>
+
+          <button id="randomBtn" class="btn btn-ghost" title="Sortear uma frase aleatória">
+            🎲 Aleatória
+          </button>
+
+          <div class="dropdown" id="exportDropdown">
+            <button id="exportBtn" class="btn btn-ghost" title="Exportar frases">
+              ⬇️ Exportar
+            </button>
+            <div class="dropdown-menu hidden" id="exportMenu">
+              <button data-format="txt">📄 Texto (.txt)</button>
+              <button data-format="md">📝 Markdown (.md)</button>
+              <button data-format="csv">📊 Planilha Excel (.csv)</button>
+              <button data-format="json">🧩 Backup JSON (.json)</button>
+            </div>
+          </div>
+
+          <button id="openSimTopBtn" class="btn btn-whatsapp" title="Abrir simulador de WhatsApp">
+            💬 Simulador
+          </button>
+
+          <button id="newPhraseBtn" class="btn btn-primary">
+            + Nova Frase
+          </button>
+
+          <button id="themeToggleBtn" class="icon-btn" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+            🌙
+          </button>
+        </div>
+      </header>
+
+      <!-- Stats Strip -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="statTotal">0</div>
+          <div class="stat-label">Frases salvas</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statToday">0</div>
+          <div class="stat-label">Salvas hoje</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statFav">0</div>
+          <div class="stat-label">Favoritas</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statTags">0</div>
+          <div class="stat-label">Tags ativas</div>
+        </div>
+      </section>
+
+      <!-- Active Filters -->
+      <div id="activeFiltersBar" class="active-filters hidden">
+        <span id="activeFiltersText"></span>
+        <button id="clearFiltersBtn" class="btn-link">Limpar filtros</button>
+      </div>
+
+      <!-- Phrases Grid -->
+      <section id="phrasesGrid" class="phrases-grid" aria-live="polite"></section>
+
+      <!-- Empty State -->
+      <section id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">💬✨</div>
+        <h2 id="emptyStateTitle">Seu cofre de frases está pronto</h2>
+        <p id="emptyStateDesc">
+          Envie qualquer frase pelo WhatsApp (com <code>#tags</code> e <code>— Autor</code>) ou teste agora mesmo no simulador integrado.
+        </p>
+        <div class="empty-actions">
+          <button id="emptyOpenSimBtn" class="btn btn-whatsapp">💬 Testar no Simulador WhatsApp</button>
+          <button id="emptyNewBtn" class="btn btn-primary">+ Adicionar frase manual</button>
+          <button id="emptySetupBtn" class="btn btn-outline">⚙️ Configurar API Oficial da Meta</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Drawer: Simulador de WhatsApp -->
+  <aside id="simDrawer" class="sim-drawer hidden" aria-label="Simulador de WhatsApp">
+    <div class="sim-header">
+      <div class="sim-contact">
+        <div class="sim-avatar">FZ</div>
+        <div>
+          <div class="sim-name">FrasesZap Bot</div>
+          <div class="sim-status">Simulador do Webhook Oficial da Meta</div>
+        </div>
+      </div>
+      <button id="closeSimBtn" class="icon-btn light" aria-label="Fechar simulador">✕</button>
+    </div>
+
+    <div id="simMessages" class="sim-messages">
+      <div class="wa-bubble wa-in">
+        <div class="wa-text">
+          Olá! 👋 Eu uso o <strong>mesmo webhook da API oficial do WhatsApp</strong>.<br /><br />
+          Envie qualquer frase com <code>#tags</code> (ex: <em>“A vida é feita de escolhas” — Autor #reflexao</em>) ou teste comandos como <code>/aleatoria</code>, <code>/buscar</code>, <code>/tags</code> e <code>/ajuda</code>.
+        </div>
+        <div class="wa-time">agora</div>
+      </div>
+    </div>
+
+    <div class="sim-chips">
+      <button class="chip" data-text="“A persistência é o caminho do êxito.” — Charles Chaplin #motivacao #sucesso">
+        + Frase com autor e #tags
+      </button>
+      <button class="chip" data-text="Feito é melhor que perfeito. #produtividade #foco">
+        + Frase curta
+      </button>
+      <button class="chip" data-text="/aleatoria">/aleatoria</button>
+      <button class="chip" data-text="/buscar sucesso">/buscar sucesso</button>
+      <button class="chip" data-text="/tags">/tags</button>
+      <button class="chip" data-text="/ajuda">/ajuda</button>
+    </div>
+
+    <form id="simForm" class="sim-input-bar">
+      <input
+        type="text"
+        id="simInput"
+        placeholder="Digite uma frase ou /comando..."
+        autocomplete="off"
+        required
+      />
+      <button type="submit" class="sim-send-btn" aria-label="Enviar mensagem">➤</button>
+    </form>
+  </aside>
+
+  <!-- Modal: Nova / Editar Frase -->
+  <div id="phraseModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="phraseModalTitle">Nova Frase</h2>
+        <button class="icon-btn close-modal" data-close="phraseModal" aria-label="Fechar">✕</button>
+      </div>
+      <form id="phraseForm" class="modal-body">
+        <input type="hidden" id="phraseIdInput" />
+        <div class="field">
+          <label for="phraseTextInput">Frase</label>
+          <textarea
+            id="phraseTextInput"
+            rows="4"
+            placeholder="Escreva a frase... Dica: você pode incluir #tags ou — Autor direto aqui!"
+            required
+          ></textarea>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="phraseAuthorInput">Autor (opcional)</label>
+            <input type="text" id="phraseAuthorInput" placeholder="Ex: Sêneca, Clarice Lispector..." />
+          </div>
+          <div class="field">
+            <label for="phraseTagsInput">Tags (separadas por vírgula)</label>
+            <input type="text" id="phraseTagsInput" placeholder="Ex: filosofia, livro, foco" />
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="phraseFavInput" />
+          <span>⭐ Marcar como favorita</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost close-modal" data-close="phraseModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Frase</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Frase Aleatória Spotlight -->
+  <div id="randomModal" class="modal-backdrop hidden">
+    <div class="modal modal-spotlight">
+      <div class="modal-header">
+        <h2>🎲 Frase Sorteada</h2>
+        <button class="icon-btn close-modal" data-close="randomModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body spotlight-body" id="randomModalContent"></div>
+      <div class="modal-footer">
+        <button id="copyRandomBtn" class="btn btn-outline">📋 Copiar</button>
+        <button id="rerollRandomBtn" class="btn btn-primary">🎲 Sortear outra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Configurar API Oficial do WhatsApp + Logs -->
+  <div id="setupModal" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>⚙️ API Oficial do WhatsApp (Meta Cloud API)</h2>
+        <button class="icon-btn close-modal" data-close="setupModal" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="guide">Passo a passo & Status</button>
+        <button class="tab-btn" data-tab="logs">Logs do Webhook</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: Guia -->
+        <div id="tabGuide" class="tab-panel">
+          <div class="checklist-grid" id="envChecklist"></div>
+
+          <div class="info-box">
+            <div class="info-row">
+              <div>
+                <strong>Rota do Webhook:</strong>
+                <code id="webhookUrlDisplay">/webhook</code>
+              </div>
+              <button class="btn btn-sm btn-outline" id="copyWebhookUrlBtn">Copiar URL</button>
+            </div>
+            <div class="info-row">
+              <div>
+                <strong>Verify Token (Token de Verificação):</strong>
+                <code id="verifyTokenDisplay">...</code>
+              </div>
+              <button class="btn btn-sm btn-outline" id="copyVerifyTokenBtn">Copiar Token</button>
+            </div>
+          </div>
+
+          <ol class="setup-steps">
+            <li>
+              <strong>Crie seu app gratuito na Meta:</strong> acesse
+              <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">developers.facebook.com</a>,
+              crie um app (tipo <em>Empresa / Outro</em>) e adicione o produto <strong>WhatsApp</strong>.
+            </li>
+            <li>
+              <strong>Preencha o arquivo <code>.env</code> do projeto:</strong> copie o
+              <em>Token de acesso</em> em <code>WHATSAPP_TOKEN</code> e o <em>ID do número de telefone</em> em
+              <code>WHATSAPP_PHONE_NUMBER_ID</code>. Opcionalmente, adicione seu número em
+              <code>ALLOWED_PHONE_NUMBERS</code> (ex: <code>5511999998888</code>) para só você poder salvar frases.
+            </li>
+            <li>
+              <strong>Disponibilize em HTTPS:</strong> a Meta exige HTTPS público para o Webhook.
+              <ul>
+                <li><strong>Rodando no seu PC:</strong> rode <code>cloudflared tunnel --url http://localhost:3000</code> ou <code>ngrok http 3000</code>.</li>
+                <li><strong>Na nuvem (24h online):</strong> suba este repositório no <strong>Render</strong> (o arquivo <code>render.yaml</code> já está pronto!) ou <strong>Railway</strong>.</li>
+              </ul>
+            </li>
+            <li>
+              <strong>Configure o Webhook no painel da Meta:</strong> em <em>WhatsApp → Configuração → Webhook</em>, cole
+              <code>https://SEU-ENDERECO/webhook</code>, o <strong>Verify Token</strong> acima, clique em <em>Verificar e salvar</em>
+              e ative o campo <code>messages</code>.
+            </li>
+          </ol>
+
+          <div class="test-send-box">
+            <h3>📤 Testar envio real pelo WhatsApp</h3>
+            <p class="muted-sm">
+              Depois de configurar <code>WHATSAPP_TOKEN</code> e <code>WHATSAPP_PHONE_NUMBER_ID</code> no <code>.env</code> e reiniciar o servidor, teste enviando uma mensagem para o seu número:
+            </p>
+            <form id="testWhatsappForm" class="inline-form">
+              <input
+                type="text"
+                id="testPhoneInput"
+                placeholder="Ex: 5511999998888 (DDI + DDD + número)"
+                required
+              />
+              <button type="submit" class="btn btn-whatsapp">Enviar teste</button>
+            </form>
+            <p id="testWhatsappResult" class="muted-sm"></p>
+          </div>
+        </div>
+
+        <!-- Tab 2: Logs -->
+        <div id="tabLogs" class="tab-panel hidden">
+          <div class="logs-toolbar">
+            <span class="muted-sm">Últimos eventos recebidos e enviados pelo Webhook:</span>
+            <button id="refreshLogsBtn" class="btn btn-sm btn-outline">↻ Atualizar</button>
+          </div>
+          <div id="webhookLogsList" class="logs-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
